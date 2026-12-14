@@ -12,7 +12,7 @@
   video { width: 100vw; height: 100dvh; object-fit: contain; display: block; background: #0b0b0c; }
 
   /* 쇼츠식 진행 막대: 평소엔 얇게, 잡으면 굵어지고 손잡이가 나온다 */
-  #seek { position: fixed; left: 0; right: 0; bottom: env(safe-area-inset-bottom, 0px); height: 32px;
+  #seek { position: fixed; left: 0; right: 0; bottom: 0; height: 32px;
           touch-action: none; cursor: pointer; z-index: 2; }
   #track { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.28);
            transition: height .2s cubic-bezier(.2,.8,.2,1); }
@@ -21,7 +21,7 @@
           background: #fff; transform: scale(0); transition: transform .2s cubic-bezier(.2,.8,.2,1); }
   #seek.active #track { height: 6px; }
   #seek.active #knob { transform: scale(1); }
-  #time { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 48px); transform: translateX(-50%);
+  #time { position: fixed; left: 50%; bottom: 48px; transform: translateX(-50%);
           font: 600 15px/1 -apple-system, "Pretendard", sans-serif; color: #fff; font-variant-numeric: tabular-nums;
           background: rgba(0,0,0,.55); padding: 8px 12px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; }
   #seek.active ~ #time { opacity: 1; }
@@ -44,7 +44,19 @@
   }
   (function tick() { if (!dragging && v.duration) draw(v.currentTime / v.duration); requestAnimationFrame(tick); })();
 
-  const fracAt = (e) => Math.min(1, Math.max(0, e.clientX / seek.clientWidth));
+  // 막대는 화면 맨 아래가 아니라 영상의 아래 끝에 붙인다 (사파리 주소창이 화면 맨 아래를 덮기 때문)
+  function placeBar() {
+    const r = v.getBoundingClientRect(), W = r.width, H = r.height;
+    const vw = v.videoWidth || 1080, vh = v.videoHeight || 1920;
+    const s = Math.min(W / vw, H / vh), shownH = vh * s, shownW = vw * s;
+    const bottom = window.innerHeight - (r.top + (H + shownH) / 2);
+    const left = r.left + (W - shownW) / 2;
+    Object.assign(seek.style, { bottom: bottom + 'px', left: left + 'px', width: shownW + 'px', right: 'auto' });
+    time.style.bottom = bottom + 48 + 'px';
+  }
+  placeBar(); v.addEventListener('loadedmetadata', placeBar);
+  window.addEventListener('resize', placeBar); window.visualViewport && visualViewport.addEventListener('resize', placeBar);
+  const fracAt = (e) => Math.min(1, Math.max(0, (e.clientX - seek.getBoundingClientRect().left) / seek.clientWidth));
   seek.addEventListener('pointerdown', (e) => {
     dragging = true; wasPlaying = !v.paused; v.pause();
     seek.setPointerCapture(e.pointerId); seek.classList.add('active');
